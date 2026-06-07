@@ -1,0 +1,12 @@
+# Prometheus 抓取配置：拉取 FastAPI 应用 /metrics
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "nft-rag-app"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:8000"]
+        labels:
+          service: "nft-rag-agent"

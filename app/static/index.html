@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>数字藏品智能助手</title>
+<style>
+  :root{
+    --bg:#0f1226; --panel:#1a1f3a; --panel2:#232a4d; --line:#2e3766;
+    --txt:#e8ebff; --muted:#9aa3d0; --brand:#7c5cff; --brand2:#4cc9f0;
+    --ok:#2ecc71; --warn:#ffb454; --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%,#2a2160 0%,transparent 60%),
+               radial-gradient(900px 500px at 100% 0%,#16324d 0%,transparent 55%),var(--bg);
+    color:var(--txt);min-height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:16px 24px;
+    border-bottom:1px solid var(--line);background:rgba(20,24,52,.6);backdrop-filter:blur(8px);
+    position:sticky;top:0;z-index:20}
+  .logo{font-size:22px;font-weight:800;background:linear-gradient(90deg,var(--brand),var(--brand2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+  .sub{color:var(--muted);font-size:12px}
+  header .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  input,textarea,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:10px 12px;font-size:14px;outline:none}
+  input:focus,textarea:focus{border-color:var(--brand)}
+  .token{width:230px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--danger);box-shadow:0 0 8px var(--danger)}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  button{cursor:pointer;border:none;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;
+    background:linear-gradient(90deg,var(--brand),#9d7bff);color:#fff;transition:.15s;white-space:nowrap}
+  button:hover{filter:brightness(1.1)} button:active{transform:translateY(1px)}
+  button.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--txt)}
+  button.sm{padding:6px 10px;font-size:12px}
+  nav{display:flex;gap:6px;padding:14px 24px 0;flex-wrap:wrap}
+  nav button{background:transparent;color:var(--muted);border:1px solid transparent;border-radius:10px 10px 0 0}
+  nav button.active{color:#fff;background:var(--panel);border-color:var(--line);border-bottom-color:var(--panel)}
+  main{padding:0 24px 40px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:0 14px 14px 14px;padding:20px;min-height:60vh}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .grid{display:grid;gap:14px}
+  .cols{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+  h3{margin:0 0 12px} .muted{color:var(--muted)}
+  /* 聊天 */
+  .chat{display:flex;flex-direction:column;height:62vh}
+  .msgs{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:14px}
+  .bubble{max-width:78%;padding:12px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .me{align-self:flex-end;background:linear-gradient(90deg,var(--brand),#9d7bff)}
+  .ai{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+  .trace{margin-top:8px;font-size:12px;color:var(--brand2);cursor:pointer}
+  .trace pre{white-space:pre-wrap;background:#0d1030;border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0 0;color:var(--muted)}
+  .composer{display:flex;gap:10px;margin-top:12px}
+  .composer input{flex:1}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--muted)}
+  .rarity-史诗{color:#c084fc;border-color:#c084fc55}
+  .rarity-稀有{color:#4cc9f0;border-color:#4cc9f055}
+  .rarity-传说{color:#ffb454;border-color:#ffb45455}
+  .thumb{height:120px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:42px;
+    background:linear-gradient(135deg,#3a2d7a,#1e4a6b);margin-bottom:10px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222a52;border:1px solid var(--line);
+    padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+  .toast.show{opacity:1}
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;color:var(--muted);cursor:pointer}
+  .drop:hover{border-color:var(--brand)}
+  img.preview{max-height:240px;border-radius:12px;border:1px solid var(--line)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  /* 输入区 + 号附件菜单 */
+  .composer{position:relative}
+  .composer-add{background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    font-size:22px;line-height:1;width:44px;padding:0;font-weight:400}
+  .composer-add:hover{filter:none;border-color:var(--brand);color:var(--brand)}
+  .composer-mic{padding:10px 13px;font-size:16px}
+  .composer-mic.recording{background:var(--danger);color:#fff;animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+  .attach-menu{position:absolute;bottom:58px;left:0;min-width:236px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:16px;padding:8px;
+    box-shadow:0 16px 48px rgba(0,0,0,.5);z-index:30;
+    animation:menuIn .14s ease}
+  @keyframes menuIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .am-head{font-size:11px;color:var(--muted);padding:4px 12px 6px;letter-spacing:.5px}
+  .am-item{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:11px;
+    cursor:pointer;font-size:14px;color:var(--txt)}
+  .am-item:hover{background:var(--panel)}
+  .am-ic{width:22px;text-align:center;font-size:18px}
+  .am-sep{height:1px;background:var(--line);margin:6px 8px}
+  .am-badge{margin-left:auto;font-size:10px;background:var(--brand);color:#fff;padding:1px 8px;border-radius:999px}
+  .bubble-img{max-width:220px;max-height:220px;border-radius:10px;display:block}
+  .trace-muted{color:var(--muted);font-size:12px}
+  .attach-chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:13px}
+  .attach-chip img{height:34px;width:34px;object-fit:cover;border-radius:6px}
+  .attach-chip .x{cursor:pointer;color:var(--muted);font-weight:700}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo">🎨 数字藏品智能助手</div>
+    <div class="sub">文本 · 语音 · 图片 · RAG · Function Calling</div>
+  </div>
+  <div class="right">
+    <span class="dot" id="statusDot"></span>
+    <input class="token" id="token" placeholder="Bearer Token" />
+    <button class="ghost sm" onclick="ping()">连接</button>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="chat" class="active">💬 智能问答</button>
+  <button data-tab="voice">🎙️ 语音</button>
+  <button data-tab="vision">🖼️ 图片</button>
+  <button data-tab="market">🛍️ 藏品广场</button>
+  <button data-tab="me">👜 我的资产</button>
+</nav>
+
+<main>
+  <!-- 智能问答 -->
+  <section class="panel" data-pane="chat">
+    <div class="chat">
+      <div class="row" style="margin-bottom:10px">
+        <span class="muted">会话ID：<b id="sid">（未开始）</b></span>
+        <button class="ghost sm" onclick="newSession()">＋ 新会话</button>
+        <span class="muted" style="margin-left:auto">点击 ＋ 可上传图片识别或语音输入</span>
+      </div>
+      <div class="msgs" id="msgs"></div>
+      <div id="attachBar"></div>
+      <div class="composer">
+        <div id="attachMenu" class="attach-menu hidden">
+          <div class="am-head">图片识别</div>
+          <div class="am-item" onclick="chooseVision('recognize')"><span class="am-ic">🖼️</span><span>藏品识别</span></div>
+          <div class="am-item" onclick="chooseVision('ocr')"><span class="am-ic">📄</span><span>OCR 文字提取</span></div>
+          <div class="am-item" onclick="chooseVision('analyze')"><span class="am-ic">🧠</span><span>图片综合理解</span></div>
+          <div class="am-sep"></div>
+          <div class="am-head">语音输入</div>
+          <div class="am-item" onclick="startVoice('asr')"><span class="am-ic">🎙️</span><span>录音转文字</span></div>
+          <div class="am-item" onclick="startVoice('chat')"><span class="am-ic">💬</span><span>语音直接提问</span><span class="am-badge">直答</span></div>
+          <div class="am-item" onclick="pickVoiceFile()"><span class="am-ic">📁</span><span>上传音频提问</span></div>
+        </div>
+        <button class="composer-add ghost" id="addBtn" onclick="toggleAttachMenu(event)" title="上传图片 / 语音">＋</button>
+        <input id="chatInput" placeholder="输入你的问题，回车发送…" onkeydown="if(event.key==='Enter')sendChat()" />
+        <button id="micBtn" class="ghost composer-mic" onclick="toggleMic()" title="点击录音">🎤</button>
+        <button id="sendBtn" onclick="sendChat()">发送</button>
+        <input type="file" id="chatImgFile" accept="image/*" class="hidden" onchange="onChatImg()" />
+        <input type="file" id="chatAudioFile" accept="audio/*" class="hidden" onchange="onChatAudio()" />
+      </div>
+    </div>
+  </section>
+
+  <!-- 语音 -->
+  <section class="panel hidden" data-pane="voice">
+    <div class="grid cols">
+      <div class="card">
+        <h3>🎙️ 语音对话（ASR → Agent）</h3>
+        <p class="muted">上传或录制音频，自动转写并由助手回答。</p>
+        <div class="row">
+          <input type="file" id="voiceFile" accept="audio/*" />
+          <button id="recBtn" class="ghost" onclick="toggleRec()">● 录音</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button onclick="voiceChat()">发送对话</button>
+          <button class="ghost" onclick="asrOnly()">仅转文字</button>
+        </div>
+        <div id="voiceOut" class="muted" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <h3>🔊 文字转语音（TTS）</h3>
+        <p class="muted">输入文本，合成并播放语音。</p>
+        <textarea id="ttsText" rows="3" style="width:100%" placeholder="欢迎使用数字藏品助手">欢迎使用数字藏品智能助手</textarea>
+        <div class="row" style="margin-top:10px">
+          <button onclick="tts()">合成并播放</button>
+        </div>
+        <audio id="ttsAudio" controls style="width:100%;margin-top:12px;display:none"></audio>
+      </div>
+    </div>
+  </section>
+
+  <!-- 图片 -->
+  <section class="panel hidden" data-pane="vision">
+    <div class="grid" style="grid-template-columns:300px 1fr">
+      <div class="card">
+        <h3>上传图片</h3>
+        <div class="drop" id="imgDrop" onclick="document.getElementById('imgFile').click()">
+          点击选择图片<br /><span class="muted">海报 / 截图 / 藏品图</span>
+        </div>
+        <input type="file" id="imgFile" accept="image/*" class="hidden" onchange="previewImg()" />
+        <div style="margin-top:12px;text-align:center"><img id="imgPreview" class="preview hidden" /></div>
+        <input id="visionQ" placeholder="可选：针对图片的问题" style="width:100%;margin-top:12px" />
+        <div class="row" style="margin-top:12px">
+          <button onclick="vision('recognize')">藏品识别</button>
+          <button class="ghost" onclick="vision('ocr')">OCR</button>
+          <button class="ghost" onclick="vision('analyze')">综合理解</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>分析结果</h3>
+        <div id="visionOut" class="muted">上传图片后选择上方功能。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 藏品广场 -->
+  <section class="panel hidden" data-pane="market">
+    <div class="row" style="margin-bottom:14px">
+      <h3 style="margin:0">🛍️ 藏品广场</h3>
+      <button class="ghost sm" onclick="loadMarket()">刷新</button>
+    </div>
+    <div class="grid cols" id="marketGrid"></div>
+  </section>
+
+  <!-- 我的资产 -->
+  <section class="panel hidden" data-pane="me">
+    <div class="row" style="margin-bottom:14px">
+      <h3 style="margin:0">👜 我的资产</h3>
+      <button class="ghost sm" onclick="loadMe()">刷新</button>
+    </div>
+    <div class="grid cols" id="assetGrid"></div>
+    <h3 style="margin:24px 0 12px">📢 活动 / 公告</h3>
+    <div class="grid" id="eventList"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = "/api/v1";
+let sessionId = null;
+
+// ---------- 工具函数 ----------
+function getToken(){ return document.getElementById('token').value.trim(); }
+function authHeaders(extra={}){ return Object.assign({'Authorization':'Bearer '+getToken()}, extra); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function esc(s){ return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+async function api(path, opts={}){
+  const r = await fetch(API+path, opts);
+  const ct = r.headers.get('content-type')||'';
+  if(!r.ok){
+    let msg = r.status+'';
+    if(ct.includes('json')){ const j=await r.json(); msg = (j.error&&j.error.message)|| j.detail || msg; }
+    throw new Error(msg);
+  }
+  return ct.includes('json') ? r.json() : r;
+}
+
+// ---------- 标签切换 ----------
+document.querySelectorAll('#tabs button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    const tab=b.dataset.tab;
+    document.querySelectorAll('[data-pane]').forEach(p=>p.classList.toggle('hidden',p.dataset.pane!==tab));
+    if(tab==='market') loadMarket();
+    if(tab==='me') loadMe();
+  };
+});
+
+// ---------- 连接检测 ----------
+async function ping(){
+  try{ const j=await api('/health'); document.getElementById('statusDot').classList.add('on');
+    toast('已连接 · LLM='+j.llm+' · Embedding='+j.embedding); }
+  catch(e){ document.getElementById('statusDot').classList.remove('on'); toast('连接失败：'+e.message); }
+}
+
+// ---------- 智能问答 ----------
+function addMsg(role, text, trace){
+  const wrap=document.createElement('div');
+  wrap.className='bubble '+(role==='me'?'me':'ai');
+  wrap.innerHTML=esc(text);
+  if(trace && trace.length){
+    const t=document.createElement('div'); t.className='trace';
+    t.innerHTML='🔧 调用了 '+trace.length+' 个工具（点击展开）';
+    const pre=document.createElement('pre'); pre.style.display='none';
+    pre.textContent=trace.map(x=>'• '+x.name+'  '+JSON.stringify(x.arguments)).join('\n');
+    t.onclick=()=>pre.style.display=pre.style.display==='none'?'block':'none';
+    wrap.appendChild(t); wrap.appendChild(pre);
+  }
+  document.getElementById('msgs').appendChild(wrap);
+  const m=document.getElementById('msgs'); m.scrollTop=m.scrollHeight;
+}
+function newSession(){ sessionId=null; document.getElementById('sid').textContent='（未开始）'; document.getElementById('msgs').innerHTML=''; toast('已开启新会话'); }
+async function sendChat(){
+  const inp=document.getElementById('chatInput'); const text=inp.value.trim(); if(!text) return;
+  inp.value=''; addMsg('me',text);
+  const btn=document.getElementById('sendBtn'); btn.innerHTML='<span class="spin"></span>'; btn.disabled=true;
+  try{
+    const body={message:text}; if(sessionId) body.session_id=sessionId;
+    const j=await api('/chat',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+    sessionId=j.session_id; document.getElementById('sid').textContent=sessionId;
+    addMsg('ai',j.answer,j.tool_trace);
+  }catch(e){ addMsg('ai','⚠️ '+e.message); }
+  finally{ btn.innerHTML='发送'; btn.disabled=false; }
+}
+
+// ---------- 输入区辅助 ----------
+function msgsEl(){ return document.getElementById('msgs'); }
+function scrollMsgs(){ const m=msgsEl(); m.scrollTop=m.scrollHeight; }
+function addBubble(role){ const w=document.createElement('div'); w.className='bubble '+(role==='me'?'me':'ai'); msgsEl().appendChild(w); scrollMsgs(); return w; }
+
+// ---------- + 号附件菜单 ----------
+function toggleAttachMenu(e){ e.stopPropagation(); document.getElementById('attachMenu').classList.toggle('hidden'); }
+function closeAttachMenu(){ document.getElementById('attachMenu').classList.add('hidden'); }
+document.addEventListener('click',(e)=>{
+  const m=document.getElementById('attachMenu');
+  if(!m || m.classList.contains('hidden')) return;
+  if(!m.contains(e.target) && e.target.id!=='addBtn') closeAttachMenu();
+});
+
+// ---------- 图片识别（嵌入聊天） ----------
+let pendingVisionMode='recognize';
+function chooseVision(mode){ pendingVisionMode=mode; closeAttachMenu(); document.getElementById('chatImgFile').click(); }
+async function onChatImg(){
+  const inputEl=document.getElementById('chatImgFile');
+  const f=inputEl.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f);
+  const label={recognize:'藏品识别',ocr:'OCR 文字提取',analyze:'图片综合理解'}[pendingVisionMode];
+  const me=document.createElement('div'); me.className='bubble me';
+  let cap=label;
+  if(pendingVisionMode==='analyze'){ const q=document.getElementById('chatInput').value.trim(); if(q) cap=label+'：'+q; }
+  me.innerHTML='<img src="'+url+'" class="bubble-img"/><div style="margin-top:6px;font-size:12px;opacity:.85">'+esc(cap)+'</div>';
+  msgsEl().appendChild(me);
+  const ai=addBubble('ai'); ai.innerHTML='<span class="spin"></span> 分析中…';
+  try{
+    const fd=new FormData(); fd.append('file',f);
+    if(pendingVisionMode==='analyze'){ const q=document.getElementById('chatInput').value.trim(); if(q){ fd.append('question',q); document.getElementById('chatInput').value=''; } }
+    const j=await api('/vision/'+pendingVisionMode,{method:'POST',headers:authHeaders(),body:fd});
+    if(pendingVisionMode==='ocr') ai.innerHTML='📄 识别到的文字：<br><br>'+esc(j.text);
+    else if(pendingVisionMode==='recognize') ai.innerHTML='🔍 '+esc(j.summary)+'<br><br><span class="trace-muted">置信度 '+j.confidence+'</span>';
+    else ai.innerHTML='🧠 '+esc(j.answer).replace(/\n/g,'<br>');
+  }catch(e){ ai.innerHTML='⚠️ '+e.message; }
+  inputEl.value=''; scrollMsgs();
+}
+
+// ---------- 语音输入（嵌入聊天） ----------
+let chatRec=null, chatChunks=[], chatVoiceMode='asr';
+function setMicState(on){ const b=document.getElementById('micBtn'); if(!b) return; b.classList.toggle('recording',on); b.textContent=on?'■':'🎤'; }
+async function startVoice(mode){
+  chatVoiceMode=mode; closeAttachMenu();
+  if(chatRec && chatRec.state==='recording'){ chatRec.stop(); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    chatRec=new MediaRecorder(stream); chatChunks=[];
+    chatRec.ondataavailable=e=>chatChunks.push(e.data);
+    chatRec.onstop=async()=>{
+      const blob=new Blob(chatChunks,{type:'audio/webm'}); stream.getTracks().forEach(t=>t.stop());
+      setMicState(false);
+      await handleVoiceBlob(new File([blob],'rec.webm',{type:'audio/webm'}), chatVoiceMode);
+    };
+    chatRec.start(); setMicState(true);
+    toast(mode==='asr'?'录音中…再次点击麦克风结束':'录音中…结束后自动提问');
+  }catch(e){ toast('无法录音：'+e.message); }
+}
+function toggleMic(){ if(chatRec && chatRec.state==='recording'){ chatRec.stop(); } else { startVoice('asr'); } }
+function pickVoiceFile(){ chatVoiceMode='chat'; closeAttachMenu(); document.getElementById('chatAudioFile').click(); }
+async function onChatAudio(){
+  const inputEl=document.getElementById('chatAudioFile');
+  const f=inputEl.files[0]; if(!f) return;
+  await handleVoiceBlob(f,'chat'); inputEl.value='';
+}
+async function handleVoiceBlob(file, mode){
+  if(mode==='asr'){
+    const inp=document.getElementById('chatInput'); const old=inp.placeholder; inp.placeholder='识别中…'; inp.disabled=true;
+    try{
+      const fd=new FormData(); fd.append('file',file);
+      const j=await api('/voice/asr',{method:'POST',headers:authHeaders(),body:fd});
+      inp.value=(inp.value?inp.value+' ':'')+j.text;
+    }catch(e){ toast('⚠️ '+e.message); }
+    finally{ inp.placeholder=old; inp.disabled=false; inp.focus(); }
+    return;
+  }
+  const me=addBubble('me'); me.innerHTML='🎙️ 语音消息…';
+  const ai=addBubble('ai'); ai.innerHTML='<span class="spin"></span> 处理中…'; scrollMsgs();
+  try{
+    const fd=new FormData(); fd.append('file',file); if(sessionId) fd.append('session_id',sessionId);
+    const j=await api('/voice/chat',{method:'POST',headers:authHeaders(),body:fd});
+    sessionId=j.session_id; document.getElementById('sid').textContent=sessionId;
+    me.innerHTML='🎙️ '+esc(j.transcript);
+    ai.innerHTML=esc(j.answer);
+  }catch(e){ ai.innerHTML='⚠️ '+e.message; }
+  scrollMsgs();
+}
+
+// ---------- 语音 ----------
+let mediaRec=null, chunks=[], recBlob=null;
+async function toggleRec(){
+  const btn=document.getElementById('recBtn');
+  if(mediaRec && mediaRec.state==='recording'){ mediaRec.stop(); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRec=new MediaRecorder(stream); chunks=[];
+    mediaRec.ondataavailable=e=>chunks.push(e.data);
+    mediaRec.onstop=()=>{ recBlob=new Blob(chunks,{type:'audio/webm'}); stream.getTracks().forEach(t=>t.stop());
+      btn.textContent='● 录音'; btn.classList.remove('active'); toast('录音完成，可点击发送'); };
+    mediaRec.start(); btn.textContent='■ 停止'; toast('录音中…');
+  }catch(e){ toast('无法录音：'+e.message); }
+}
+function pickAudio(){
+  const f=document.getElementById('voiceFile').files[0];
+  if(f) return f;
+  if(recBlob) return new File([recBlob],'rec.webm',{type:'audio/webm'});
+  return null;
+}
+async function asrOnly(){
+  const f=pickAudio(); if(!f){ toast('请先选择或录制音频'); return; }
+  const out=document.getElementById('voiceOut'); out.innerHTML='<span class="spin"></span> 识别中…';
+  try{ const fd=new FormData(); fd.append('file',f);
+    const j=await api('/voice/asr',{method:'POST',headers:authHeaders(),body:fd});
+    out.innerHTML='📝 识别结果：<b>'+esc(j.text)+'</b>';
+  }catch(e){ out.textContent='⚠️ '+e.message; }
+}
+async function voiceChat(){
+  const f=pickAudio(); if(!f){ toast('请先选择或录制音频'); return; }
+  const out=document.getElementById('voiceOut'); out.innerHTML='<span class="spin"></span> 处理中…';
+  try{ const fd=new FormData(); fd.append('file',f); if(sessionId) fd.append('session_id',sessionId);
+    const j=await api('/voice/chat',{method:'POST',headers:authHeaders(),body:fd});
+    sessionId=j.session_id;
+    out.innerHTML='📝 转写：<b>'+esc(j.transcript)+'</b><br><br>🤖 回答：'+esc(j.answer);
+  }catch(e){ out.textContent='⚠️ '+e.message; }
+}
+async function tts(){
+  const text=document.getElementById('ttsText').value.trim(); if(!text) return;
+  try{
+    const r=await fetch(API+'/voice/tts',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({text})});
+    if(!r.ok) throw new Error('合成失败 '+r.status);
+    const blob=await r.blob(); const a=document.getElementById('ttsAudio');
+    a.src=URL.createObjectURL(blob); a.style.display='block'; a.play(); toast('已合成语音');
+  }catch(e){ toast('⚠️ '+e.message); }
+}
+
+// ---------- 图片 ----------
+function previewImg(){
+  const f=document.getElementById('imgFile').files[0]; if(!f) return;
+  const img=document.getElementById('imgPreview'); img.src=URL.createObjectURL(f); img.classList.remove('hidden');
+}
+async function vision(kind){
+  const f=document.getElementById('imgFile').files[0]; if(!f){ toast('请先选择图片'); return; }
+  const out=document.getElementById('visionOut'); out.innerHTML='<span class="spin"></span> 分析中…';
+  try{
+    const fd=new FormData(); fd.append('file',f);
+    let path='/vision/'+kind;
+    if(kind==='analyze'){ const q=document.getElementById('visionQ').value.trim(); if(q) fd.append('question',q); }
+    const j=await api(path,{method:'POST',headers:authHeaders(),body:fd});
+    if(kind==='ocr') out.innerHTML='📄 OCR 文字：<br><br>'+esc(j.text);
+    else if(kind==='recognize') out.innerHTML='🔍 '+esc(j.summary)+'<br><br><span class="muted">置信度 '+j.confidence+'</span>';
+    else out.innerHTML='🧠 '+esc(j.answer).replace(/\n/g,'<br>');
+  }catch(e){ out.textContent='⚠️ '+e.message; }
+}
+
+// ---------- 藏品广场 ----------
+const ICON={'数字绘画':'🖼️','3D模型':'🧊','文物数字化':'🏛️','像素艺术':'👾','数字音乐':'🎵'};
+async function loadMarket(){
+  const grid=document.getElementById('marketGrid'); grid.innerHTML='<span class="muted">加载中…</span>';
+  try{
+    const items=await api('/collectibles',{headers:authHeaders()});
+    grid.innerHTML='';
+    items.forEach(c=>{
+      const el=document.createElement('div'); el.className='card';
+      el.innerHTML=`<div class="thumb">${ICON[c.category]||'🎨'}</div>
+        <div class="row"><b>${esc(c.name)}</b><span class="pill rarity-${c.rarity}">${c.rarity}</span></div>
+        <div class="muted" style="margin:6px 0">${esc(c.category)} · ${esc(c.creator)}</div>
+        <div class="row"><b style="color:var(--brand2)">${c.current_price} ${c.currency}</b>
+          <span class="muted">发行 ${c.total_supply}</span></div>
+        <div class="row" style="margin-top:10px">
+          <button class="sm" onclick="fav(${c.id})">❤ 收藏</button>
+          <button class="ghost sm" onclick="share(${c.id})">↗ 分享</button>
+          <button class="ghost sm" onclick="askAbout('${esc(c.name)}')">💬 问问</button>
+        </div>`;
+      grid.appendChild(el);
+    });
+  }catch(e){ grid.innerHTML='<span class="muted">⚠️ '+e.message+'</span>'; }
+}
+async function fav(id){
+  try{ await api('/assets/favorite',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({collectible_id:id})});
+    toast('已加入收藏 ❤'); }catch(e){ toast('⚠️ '+e.message); }
+}
+async function share(id){
+  try{ const j=await api('/assets/share',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({collectible_id:id,channel:'link'})});
+    navigator.clipboard && navigator.clipboard.writeText(j.share_url); toast('分享链接已复制：'+j.share_url); }catch(e){ toast('⚠️ '+e.message); }
+}
+function askAbout(name){
+  document.querySelector('#tabs button[data-tab="chat"]').click();
+  document.getElementById('chatInput').value=name+' 的价格和历史成交怎么样？';
+  sendChat();
+}
+
+// ---------- 我的资产 ----------
+async function loadMe(){
+  const grid=document.getElementById('assetGrid'); grid.innerHTML='<span class="muted">加载中…</span>';
+  try{
+    const items=await api('/assets/me',{headers:authHeaders()});
+    grid.innerHTML = items.length? '' : '<span class="muted">你还没有持有任何藏品。</span>';
+    items.forEach(a=>{
+      const el=document.createElement('div'); el.className='card';
+      const prof=a.profit>=0?`<span style="color:var(--ok)">+${a.profit}</span>`:`<span style="color:var(--danger)">${a.profit}</span>`;
+      el.innerHTML=`<div class="row"><b>${esc(a.name)}</b><span class="pill rarity-${a.rarity}">${a.rarity}</span></div>
+        <div class="muted" style="margin:8px 0">持有 ${a.quantity} 份 · 成本 ${a.acquired_price}</div>
+        <div class="row"><b style="color:var(--brand2)">现价 ${a.current_price}</b><span>盈亏 ${prof}</span></div>`;
+      grid.appendChild(el);
+    });
+  }catch(e){ grid.innerHTML='<span class="muted">⚠️ '+e.message+'</span>'; }
+  // 活动
+  const ev=document.getElementById('eventList'); ev.innerHTML='';
+  try{
+    const events=await api('/events',{headers:authHeaders()});
+    events.forEach(e=>{
+      const el=document.createElement('div'); el.className='card';
+      el.innerHTML=`<div class="row"><span class="pill">${esc(e.type)}</span><b>${esc(e.title)}</b>
+        <span class="pill" style="margin-left:auto">${esc(e.status)}</span></div>
+        <div class="muted" style="margin-top:8px">${esc(e.description)}</div>`;
+      ev.appendChild(el);
+    });
+  }catch(e){ ev.innerHTML='<span class="muted">⚠️ '+e.message+'</span>'; }
+}
+
+// ---------- 初始化 ----------
+document.getElementById('token').value = localStorage.getItem('nft_token') || 'demo-user-token';
+document.getElementById('token').addEventListener('change',e=>localStorage.setItem('nft_token',e.target.value.trim()));
+addMsg('ai','你好！我是数字藏品智能助手 🤖\n可以问我：藏品信息、市场价格、历史交易、活动公告、平台规则，也能帮你推荐藏品、查询资产、收藏与分享。');
+ping();
+</script>
+</body>
+</html>

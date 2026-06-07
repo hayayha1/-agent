@@ -1,0 +1,120 @@
+version: "3.9"
+
+services:
+  app:
+    build: .
+    container_name: nft-agent-app
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg2://nft:nft_pwd@db:5432/nft
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_PROVIDER: auto
+      EMBEDDING_PROVIDER: auto
+      REQUIRE_AUTH: "true"
+      DEMO_TOKEN: demo-user-token
+      # ---- 增强 RAG ----
+      RAG_VECTOR_BACKEND: qdrant
+      RAG_QDRANT_URL: http://qdrant:6333
+      # SPLADE 学习型稀疏向量 + 稠密向量在 Qdrant 内做原生混合检索（镜像需装 fastembed）
+      RAG_SPARSE_ENABLED: "true"
+      RAG_SPARSE_MODEL: prithivida/Splade_PP_en_v1
+      RAG_REDIS_URL: redis://redis:6379/0
+      # 图谱默认 networkx；改为 neo4j 则连下方 neo4j 服务
+      RAG_GRAPH_BACKEND: networkx
+      RAG_NEO4J_URI: bolt://neo4j:7687
+      RAG_NEO4J_USER: neo4j
+      RAG_NEO4J_PASSWORD: nft_graph_pwd
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: nft-agent-db
+    environment:
+      POSTGRES_USER: nft
+      POSTGRES_PASSWORD: nft_pwd
+      POSTGRES_DB: nft
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nft -d nft"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: nft-agent-qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: nft-agent-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: nft-agent-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: nft-agent-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # 可选：知识图谱生产后端。启用后将 app 的 RAG_GRAPH_BACKEND 改为 neo4j。
+  neo4j:
+    image: neo4j:5
+    container_name: nft-agent-neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/nft_graph_pwd
+    volumes:
+      - neo4j_data:/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  qdrant_data:
+  grafana_data:
+  neo4j_data:

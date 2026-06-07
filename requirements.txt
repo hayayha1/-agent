@@ -1,0 +1,40 @@
+# ===== 核心运行依赖（必须）=====
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+pydantic-settings>=2.1
+SQLAlchemy>=2.0
+numpy>=1.26
+httpx>=0.26
+python-multipart>=0.0.9
+Pillow>=10.0
+
+# ===== 生产/可选依赖 =====
+# PostgreSQL 驱动（docker-compose 使用 postgres 时需要）
+psycopg2-binary>=2.9
+# 真实 LLM / Embedding / 视觉（OpenAI 兼容接口，含阿里云千问；配置 OPENAI_API_KEY 后启用，懒加载）
+openai>=1.10
+# 阿里云通义真实语音 ASR/TTS（DashScope，配置后启用，懒加载）
+dashscope>=1.17
+
+# ===== 测试依赖 =====
+pytest>=8.0
+
+# ===== 增强 RAG：图谱（推荐安装，轻量；缺失则图谱路降级停用）=====
+networkx>=3.0
+
+# ===== 增强 RAG 可选组件（按需手动安装，代码已做优雅降级）=====
+# qdrant-client>=1.7         # Qdrant 向量库（RAG_VECTOR_BACKEND=qdrant）
+# fastembed>=0.3             # SPLADE 学习型稀疏向量（RAG_SPARSE_PROVIDER=fastembed，英文；缺失则稀疏路降级 BM25）
+# FlagEmbedding>=1.2         # BGE-M3 多语言学习型稀疏向量（RAG_SPARSE_PROVIDER=bgem3，中文友好；依赖 torch，缺失则降级 BM25）
+# redis>=5.0                 # 双级缓存 Query 缓存（RAG_REDIS_URL）
+# rank-bm25>=0.2.2           # BM25 稀疏检索（缺失降级 term-overlap）
+# sentence-transformers>=2.2 # BGE Cross-Encoder 重排（缺失降级 embedding 余弦）
+# prometheus-client>=0.19    # Prometheus 指标（缺失则 /metrics 降级占位）
+# neo4j>=5.0                 # 图谱生产后端（RAG_GRAPH_BACKEND=neo4j）
+# pymupdf>=1.23              # PDF 解析（含扫描件渲染）
+# python-docx>=1.1           # Word 解析
+# openpyxl>=3.1              # Excel 解析
+# pytesseract>=0.3.10        # 扫描件 OCR（需系统安装 tesseract）
+# ragas>=0.1                 # 闭环评测（缺失降级启发式评测）
+# pgvector>=0.2.5            # 使用 pgvector 向量库时

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem -Force D:\\\\RAG | Select-Object Name, Mode; \"---python---\"; \\(Get-Command python -ErrorAction SilentlyContinue\\).Source; python --version 2>$null)",
+      "PowerShell(cd D:\\\\RAG; Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch '__pycache__|\\\\.pytest_cache|\\\\.db$' } | ForEach-Object { $_.FullName.Replace\\(\"D:\\\\RAG\\\\\",\"\"\\) } | Sort-Object)",
+      "Bash(cd /d D:\\\\RAG)",
+      "Bash(dir /b)",
+      "Bash(python -m pytest tests/test_rag.py tests/test_rag_graph.py -q)"
+    ]
+  }
+}
